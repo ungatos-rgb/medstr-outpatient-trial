@@ -1,5 +1,5 @@
-const cacheName='medstr-trial-v10';
-const assets=['./','./index.html','./style.css','./app.js','./data.json','./manifest.webmanifest','./icon-192.png','./icon-512.png','./mascot.png'];
+const cacheName='medstr-trial-v11';
+const assets=['./','./index.html','./style.css','./app.js','./data.json','./national.json','./manifest.webmanifest','./icon-192.png','./icon-512.png','./mascot.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(assets))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('medstr-trial-')&&k!==cacheName).map(k=>caches.delete(k))))));
 self.addEventListener('fetch',event=>{

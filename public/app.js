@@ -4,9 +4,9 @@ function trend(values,years){
   const good=values.filter(Number.isFinite);
   if(!good.length)return '<p>この診療科の推計に必要な資料が不足しています。</p>';
   const low=Math.min(...good)-4,high=Math.max(...good)+4;
-  const x=i=>32+90*i,y=v=>26+70*(high-v)/(high-low);
+  const x=i=>32+(years.length>1?270*i/(years.length-1):0),y=v=>26+70*(high-v)/(high-low);
   const lines=values.map((v,i)=>i&&Number.isFinite(v)&&Number.isFinite(values[i-1])?'<line x1="'+x(i-1)+'" y1="'+y(values[i-1])+'" x2="'+x(i)+'" y2="'+y(v)+'" stroke="#197469" stroke-width="3"/>':'').join('');
-  const points=values.map((v,i)=>'<text x="'+x(i)+'" y="119">'+years[i]+'</text>'+(Number.isFinite(v)?'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="#197469"/><text x="'+x(i)+'" y="'+(y(v)-9)+'">'+format(v)+'</text>':'')).join('');
+  const points=values.map((v,i)=>{const show=years.length<=5||i===0||i===years.length-1||i%Math.ceil(years.length/4)===0;return (show?'<text x="'+x(i)+'" y="119">'+years[i]+'</text>':'')+(Number.isFinite(v)?'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="#197469"/>'+(show?'<text x="'+x(i)+'" y="'+(y(v)-9)+'">'+format(v)+'</text>':''):'');}).join('');
   return '<svg viewBox="0 0 335 126" text-anchor="middle" role="img" aria-label="'+years.map((year,i)=>year+'年 '+format(values[i])).join('、')+'">'+lines+points+'</svg>';
 }
 function populationPanel(region,years){
@@ -63,6 +63,23 @@ async function start(){
   pref.onchange=()=>{regions();topics(topic.value);render()};region.onchange=()=>{topics(topic.value);render()};topic.onchange=render;
 }
 start().catch(()=>{el('results').textContent='地域データを読み込めません。通信を確認してページを開き直してください。'});
+const national=el('national'),nationalContent=el('national-content');
+national.addEventListener('toggle',async()=>{
+ if(!national.open||national.dataset.loaded==='yes'||national.dataset.loading==='yes')return;
+ national.dataset.loading='yes';nationalContent.textContent='読み込み中…';
+ try{
+  const response=await fetch('./national.json');if(!response.ok)throw Error();const data=await response.json();
+  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const metrics={monthlyVisitsPerFacility:['1施設当たり月間受診延日数','日／月'],dailyPatients:['1施設当たり1診療日参考患者数','人／日'],annualCostPerFacility:['1施設当たり年間医療費','円／年'],costPerVisit:['受診1日当たり医療費','円'],costPerClaim:['レセプト1件当たり医療費','円'],facilities:['請求施設数（月平均）','施設'],cost:['全国の年間医療費','円／年'],visits:['全国の年間受診延日数','日／年'],claims:['全国の年間レセプト件数','件／年']};
+  const specialties=[...new Set(data.rows.map(r=>r.specialty))];const procedureYears=[...new Set(data.procedures.map(r=>r.year))].sort((a,b)=>a-b);
+  const options=(values,selected)=>values.map(v=>'<option value="'+escape(v)+'"'+(v===selected?' selected':'')+'>'+escape(v)+'</option>').join('');
+  nationalContent.innerHTML='<section><h2>診療科別の医療費と受診動向</h2><p>全国の診療所・入院外の年度別実績</p><label>診療科<select id="national-specialty">'+options(specialties,'総数')+'</select></label><label>表示する項目<select id="national-metric">'+Object.entries(metrics).map(([k,v])=>'<option value="'+k+'">'+v[0]+'</option>').join('')+'</select></label><div id="national-trend"></div><small>1施設当たりは月ごとの請求施設数を平均して計算。1診療日換算は年間264日の仮定です。受診延日数は実人数ではありません。</small><p><a href="https://www.mhlw.go.jp/bunya/iryouhoken/iryouhoken03/xls/2018a.xlsx">出典：厚生労働省 概算医療費データベース</a></p></section><section><h2>診療行為別の医療費構成</h2><p>全国の診療所・入院外、各年8月審査分の点数の割合</p><label>対象年<select id="procedure-year">'+options(procedureYears,procedureYears.at(-1))+'</select></label><label>診療科<select id="procedure-specialty"></select></label><div id="procedure-content"></div><small>別の統計に基づく割合です。上の年度別医療費とは対象期間が異なります。</small><p id="procedure-source"></p></section>';
+  function renderTrend(){const key=el('national-metric').value, rows=data.rows.filter(r=>r.specialty===el('national-specialty').value).sort((a,b)=>a.year-b.year), years=rows.map(r=>r.year),values=rows.map(r=>r[key]);el('national-trend').innerHTML=trend(values,years)+'<small>'+metrics[key][1]+'。年度は4月から翌年3月。</small><div class="national-table"><table><thead><tr><th>年度</th><th>'+metrics[key][0]+'</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.year+'年度</td><td>'+format(r[key])+'</td></tr>').join('')+'</tbody></table></div>';}
+  function renderProcedure(){const row=data.procedures.find(r=>r.year===Number(el('procedure-year').value)&&r.specialty===el('procedure-specialty').value);if(!row){el('procedure-content').textContent='該当する資料がありません。';return;}el('procedure-content').innerHTML='<div class="procedure-bars">'+row.categories.map((name,i)=>'<div><span>'+escape(name)+'</span><strong>'+format(row.percentages[i])+'%</strong><div class="bar"><i style="width:'+Math.max(0,Math.min(100,row.percentages[i]))+'%"></i></div></div>').join('')+'</div><div class="national-table"><table><thead><tr><th>診療行為</th><th>割合</th></tr></thead><tbody>'+row.categories.map((name,i)=>'<tr><td>'+escape(name)+'</td><td>'+format(row.percentages[i])+'%</td></tr>').join('')+'</tbody></table></div>';el('procedure-source').innerHTML='<a href="'+escape(row.sourceUrl)+'">出典：社会医療診療行為別統計（'+row.year+'年8月審査分）</a>';}
+  function procedureSpecialties(){const old=el('procedure-specialty').value, list=data.procedures.filter(r=>r.year===Number(el('procedure-year').value)).map(r=>r.specialty);el('procedure-specialty').innerHTML=options(list,list.includes(old)?old:'総数');renderProcedure();}
+  el('national-specialty').onchange=renderTrend;el('national-metric').onchange=renderTrend;el('procedure-year').onchange=procedureSpecialties;el('procedure-specialty').onchange=renderProcedure;renderTrend();procedureSpecialties();national.dataset.loaded='yes';
+ }catch{nationalContent.textContent='全国の資料を読み込めません。通信を確認し、閉じてもう一度開いてください。';}finally{national.dataset.loading='no';}
+});
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('product').href);el('notice').textContent='製品ページのリンクをコピーしました。'}catch{el('notice').textContent='製品紹介のボタンを長押ししてリンクをコピーしてください。'}};
 const installCard=el('install-card'),installButton=el('install-button'),installHelp=el('install-help');
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
