@@ -64,7 +64,7 @@ async function start(){
 }
 start().catch(()=>{el('results').textContent='地域データを読み込めません。通信を確認してページを開き直してください。'});
 const national=el('national'),nationalContent=el('national-content');
-national.addEventListener('toggle',async()=>{
+async function loadNational(){
  if(!national.open||national.dataset.loaded==='yes'||national.dataset.loading==='yes')return;
  national.dataset.loading='yes';nationalContent.textContent='読み込み中…';
  try{
@@ -79,7 +79,9 @@ national.addEventListener('toggle',async()=>{
   function procedureSpecialties(){const old=el('procedure-specialty').value, list=data.procedures.filter(r=>r.year===Number(el('procedure-year').value)).map(r=>r.specialty);el('procedure-specialty').innerHTML=options(list,list.includes(old)?old:'総数');renderProcedure();}
   el('national-specialty').onchange=renderTrend;el('national-metric').onchange=renderTrend;el('procedure-year').onchange=procedureSpecialties;el('procedure-specialty').onchange=renderProcedure;renderTrend();procedureSpecialties();national.dataset.loaded='yes';
  }catch{nationalContent.textContent='全国の資料を読み込めません。通信を確認し、閉じてもう一度開いてください。';}finally{national.dataset.loading='no';}
-});
+}
+national.addEventListener('toggle',loadNational);
+if(national.open)loadNational();
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('product').href);el('notice').textContent='製品ページのリンクをコピーしました。'}catch{el('notice').textContent='製品紹介のボタンを長押ししてリンクをコピーしてください。'}};
 const installCard=el('install-card'),installButton=el('install-button'),installHelp=el('install-help');
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
