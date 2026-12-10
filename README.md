@@ -11,6 +11,10 @@ CloudflareでD1を作成し、コンソールで `visits-schema.sql` を実行�
 
 D1のコンソールで次のSQLを実行すると、訪問数、地域を変更した訪問数、割合を確認できます。期間を絞る場合は `opened_at`（UTC）を使います。
 
+共有ボタンとリンクコピーから発行した結果URLの `ref=share` で共有流入を識別します。訪問中にそのリンクを開いた場合も共有流入として数え、SNSごとの区別は行いません。D1管理画面の「データを探索」で `trial_shared_visit_metrics` を開くと、確認用の訪問を除いた共有流入の訪問数と地域切り替え率を確認できます。
+
+共有計測追加前の保存先を更新する場合は、`PRAGMA table_info(trial_visits);` で列を確認します。`shared` が無い場合のみ、公開前に `ALTER TABLE trial_visits ADD COLUMN shared INTEGER NOT NULL DEFAULT 0 CHECK (shared IN (0, 1));` を実行してから `visits-schema.sql` を実行します。
+
 ```sql
 SELECT COUNT(*) AS visits,
        COALESCE(SUM(switched), 0) AS switched_visits,

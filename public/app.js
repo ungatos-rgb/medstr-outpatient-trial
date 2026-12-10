@@ -1,9 +1,13 @@
 const el=id=>document.getElementById(id);
 const visitKey='medstr-trial-visit';
+const sharedEntry=new URLSearchParams(location.search).get('ref')==='share';
+let sharedVisit=sharedEntry;
 let visitId;
 try {
   visitId=sessionStorage.getItem(visitKey)||crypto.randomUUID();
   sessionStorage.setItem(visitKey,visitId);
+  sharedVisit=sharedEntry||sessionStorage.getItem(visitKey+'-shared')==='yes';
+  if(sharedVisit)sessionStorage.setItem(visitKey+'-shared','yes');
 } catch {
   visitId=globalThis.crypto?.randomUUID?.();
 }
@@ -12,11 +16,42 @@ function recordVisit(switched){
   fetch('./api/visit',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({id:visitId,switched}),
+    body:JSON.stringify({id:visitId,switched,shared:sharedVisit}),
     keepalive:true
   }).catch(()=>{});
 }
 recordVisit(false);
+function updateResultShare(region,topic,change){
+  const url=new URL('./',location.href);
+  url.search=new URLSearchParams({region:region.code,topic,ref:'share'});
+  const result=change===null?'2040年の外来需要を確認':`2025年から2040年に ${change>0?'+':''}${format(change)}%（参考推計）`;
+  const text=`${region.name}の${topic}の外来需要｜${result}。あなたの地域も無料でチェック。`;
+  const notice=el('share-notice'),field=el('share-url');
+  notice.textContent='';
+  field.value=url.href;
+  field.hidden=true;
+  el('facebook-share').href='https://www.facebook.com/sharer/sharer.php?'+new URLSearchParams({u:url.href});
+  el('x-share').href='https://twitter.com/intent/tweet?'+new URLSearchParams({text,url:url.href});
+  el('share-result').onclick=async()=>{
+    if(navigator.share){
+      try{await navigator.share({title:'地域の外来チェック',text,url:url.href});return}
+      catch(error){if(error.name==='AbortError')return}
+    }
+    el('share-options').open=true;
+    el('facebook-share').focus();
+  };
+  el('copy-result').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(url.href);
+      notice.textContent='結果のリンクをコピーしました。';
+    }catch{
+      field.hidden=false;
+      field.select();
+      notice.textContent='表示されたリンクを選んでコピーしてください。';
+    }
+  };
+  el('result-share').hidden=false;
+}
 const format=n=>Number.isFinite(n)?n.toLocaleString('ja-JP',{maximumFractionDigits:1}):'未算出';
 function trend(values,years){
   const good=values.filter(Number.isFinite);
@@ -75,6 +110,7 @@ async function start(){
     function bar(name,rate,cls){return '<div>'+name+'　<strong>'+format(rate)+'</strong></div><div class="bar '+cls+'"><i style="width:'+((rate||0)*100/peak)+'%"></i></div>'}
     el('results').innerHTML='<section><h2>'+r.name+'の'+row.topic+'の外来需要</h2><small>2025年から2040年への変化 · 参考推計</small><strong class="number">'+(change===null?'未算出':(change>0?'+':'')+format(change)+'%')+'</strong>'+trend(row.index,data.years)+'<small>需要指数（2025年＝100）</small></section><section><h2>'+r.name+(row.topic==='歯科'?'の歯科診療所':'で'+row.topic+'を掲げる診療所')+'</h2><strong class="number">'+format(row.local.count)+'</strong> 施設<p>人口1万人当たりの施設数</p>'+bar(r.name,row.local.rate,'')+bar(r.pref,row.prefRate,'pref')+'<small>医療情報ネット '+(row.topic==='歯科'?data.dentalAsOf:data.asOf).replace(/(....)(..)(..)/,'$1年$2月$3日')+'時点 ／ 2025年推計人口</small></section>';
     el('results').insertAdjacentHTML('beforeend',populationPanel(r,data.years));
+    updateResultShare(r,row.topic,change);
     const url=new URL(location.href);url.searchParams.set('region',r.code);url.searchParams.set('topic',row.topic);history.replaceState(null,'',url);
   }
   topics(query.get('topic'));render();
