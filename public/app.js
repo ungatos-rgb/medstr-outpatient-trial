@@ -1,4 +1,22 @@
 const el=id=>document.getElementById(id);
+const visitKey='medstr-trial-visit';
+let visitId;
+try {
+  visitId=sessionStorage.getItem(visitKey)||crypto.randomUUID();
+  sessionStorage.setItem(visitKey,visitId);
+} catch {
+  visitId=globalThis.crypto?.randomUUID?.();
+}
+function recordVisit(switched){
+  if(!visitId)return;
+  fetch('./api/visit',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id:visitId,switched}),
+    keepalive:true
+  }).catch(()=>{});
+}
+recordVisit(false);
 const format=n=>Number.isFinite(n)?n.toLocaleString('ja-JP',{maximumFractionDigits:1}):'未算出';
 function trend(values,years){
   const good=values.filter(Number.isFinite);
@@ -60,7 +78,20 @@ async function start(){
     const url=new URL(location.href);url.searchParams.set('region',r.code);url.searchParams.set('topic',row.topic);history.replaceState(null,'',url);
   }
   topics(query.get('topic'));render();
-  pref.onchange=()=>{regions();topics(topic.value);render()};region.onchange=()=>{topics(topic.value);render()};topic.onchange=render;
+  let displayedRegion=region.value;
+  let countedSwitch=false;
+  function renderRegionChange(event){
+    topics(topic.value);
+    render();
+    if(event.isTrusted&&displayedRegion!==region.value&&!countedSwitch){
+      recordVisit(true);
+      countedSwitch=true;
+    }
+    displayedRegion=region.value;
+  }
+  pref.onchange=event=>{regions();renderRegionChange(event)};
+  region.onchange=renderRegionChange;
+  topic.onchange=render;
 }
 start().catch(()=>{el('results').textContent='地域データを読み込めません。通信を確認してページを開き直してください。'});
 const national=el('national'),nationalContent=el('national-content');

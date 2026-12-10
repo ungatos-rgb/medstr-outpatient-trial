@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS trial_visits (
+    id TEXT PRIMARY KEY,
+    opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    switched INTEGER NOT NULL CHECK (switched IN (0, 1))
+);
