@@ -1,4 +1,16 @@
 const el=id=>document.getElementById(id);
+const mascotPattern=Math.floor(Math.random()*12);
+document.querySelector('.hero-mascot').style.backgroundPosition =
+  `${(mascotPattern % 4) * 100 / 3}% ${Math.floor(mascotPattern / 4) * 50}%`;
+const sharePrompts=[
+  'あなたの地域の未来、身近な人にもシェアしてみませんか？',
+  '隣のまちではどう変わる？ この結果から話を広げてみませんか。',
+  '気になる数字を、地域医療を考えるきっかけに。',
+  'このまちの外来需要、同僚と一緒に見てみませんか？',
+  'いつもの地域の意外な変化。誰かに教えてみませんか？'
+];
+const sharePrompt=el('share-prompt');
+if(sharePrompt)sharePrompt.textContent=sharePrompts[Math.floor(Math.random()*sharePrompts.length)];
 const visitKey='medstr-trial-visit';
 const sharedEntry=new URLSearchParams(location.search).get('ref')==='share';
 let sharedVisit=sharedEntry;
@@ -23,7 +35,7 @@ function recordVisit(switched){
 recordVisit(false);
 function updateResultShare(region,topic,change){
   const url=new URL('./',location.href);
-  url.search=new URLSearchParams({region:region.code,topic,ref:'share'});
+  url.search=new URLSearchParams({region:region.code,topic,ref:'share',card:'2'});
   const result=change===null?'2040年の外来需要を確認':`2025年から2040年に ${change>0?'+':''}${format(change)}%（参考推計）`;
   const text=`${region.name}の${topic}の外来需要｜${result}。あなたの地域も無料でチェック。`;
   const notice=el('share-notice'),field=el('share-url');
