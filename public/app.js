@@ -45,7 +45,8 @@ function updateResultShare(region,topic,change){
   el('facebook-share').href='https://www.facebook.com/sharer/sharer.php?'+new URLSearchParams({u:url.href});
   el('x-share').href='https://twitter.com/intent/tweet?'+new URLSearchParams({text,url:url.href});
   el('share-result').onclick=async()=>{
-    if(navigator.share){
+    const isWindows=navigator.userAgentData?.platform==='Windows'||/\bWindows\b/i.test(navigator.userAgent);
+    if(!isWindows&&navigator.share){
       try{await navigator.share({title:'地域の外来チェック',text,url:url.href});return}
       catch(error){if(error.name==='AbortError')return}
     }
