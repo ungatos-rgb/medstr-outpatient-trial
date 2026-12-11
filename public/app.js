@@ -1,7 +1,13 @@
 const el=id=>document.getElementById(id);
-const mascotPattern=Math.floor(Math.random()*12);
-document.querySelector('.hero-mascot').style.backgroundPosition =
-  `${(mascotPattern % 4) * 100 / 3}% ${Math.floor(mascotPattern / 4) * 50}%`;
+for(const mascot of document.querySelectorAll('.hero-mascot, .share-mascot')){
+  const pattern=Math.floor(Math.random()*15);
+  if(pattern<12){
+    mascot.style.backgroundPosition=`${(pattern % 4) * 100 / 3}% ${Math.floor(pattern / 4) * 50}%`;
+  }else{
+    mascot.classList.add('mascot-extra');
+    mascot.style.backgroundPosition=`${(pattern-12)*50}% center`;
+  }
+}
 const sharePrompts=[
   'あなたの地域の未来、身近な人にもシェアしてみませんか？',
   '隣のまちではどう変わる？ この結果から話を広げてみませんか。',
